@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Escalas de Enfermagem - SAMU</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .view { display: none; }
+        .active-view { display: block; }
+        .modal-backdrop {
+            background-color: rgba(0,0,0,0.5);
+            transition: opacity 0.3s ease-in-out;
+        }
+        .modal-content {
+            transition: transform 0.3s ease-in-out;
+        }
+        .btn-primary {
+            background-color: #2563eb;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #1d4ed8;
+        }
+        .btn-secondary {
+            background-color: #64748b;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #475569;
+        }
+        .btn-danger {
+            background-color: #dc2626;
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #b91c1c;
+        }
+        .highlight-shift {
+            background-color: #eff6ff;
+            border-left-color: #2563eb;
+            border-left-width: 4px;
+        }
+        .modal-content-large {
+            max-width: 80vw;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            display: none; /* Hidden by default */
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-section, #print-section * {
+                visibility: visible;
+            }
+            #print-section {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            .no-print {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased text-gray-800">
+
+    <div id="app" class="min-h-screen flex flex-col md:flex-row">
+        <!-- Sidebar de Navegação -->
+        <nav id="sidebar" class="bg-blue-800 text-white p-4 md:w-64 flex-shrink-0 hidden md:block">
+            <h1 class="text-2xl font-bold mb-8">Gestor SAMU</h1>
+            <ul id="nav-links-container" class="space-y-4">
+                <!-- Links dinâmicos -->
+            </ul>
+        </nav>
+
+        <!-- Conteúdo Principal -->
+        <main class="flex-1 p-4 md:p-8 overflow-y-auto">
+
+            <!-- Tela de Login -->
+            <div id="login-view" class="view active-view flex items-center justify-center min-h-screen bg-gray-100">
+                <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
+                    <i class="fas fa-ambulance text-5xl text-red-500 mb-4"></i>
+                    <h2 class="text-3xl font-bold mb-2">Bem-vindo(a) à Gestão de Escalas SAMU</h2>
+                    <p class="text-gray-600 mb-6">Entre com seu nome de usuário e senha.</p>
+                    <form id="login-form">
+                        <input type="text" id="login-username-input" placeholder="Nome de usuário" class="w-full px-4 py-3 border border-gray-300 rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        <div class="relative">
+                            <input type="password" id="login-password-input" placeholder="Senha" class="w-full px-4 py-3 border border-gray-300 rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10" required>
+                            <i class="fas fa-eye absolute top-1/2 right-4 -translate-y-1/2 -mt-2 cursor-pointer text-gray-400 toggle-password"></i>
+                        </div>
+                        <button type="submit" id="login-button" class="w-full btn-primary font-bold py-3 rounded-lg transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:cursor-not-allowed" disabled>Aguarde...</button>
+                    </form>
+                    <p id="login-error" class="text-red-500 mt-4"></p>
+                    <p id="register-manager-link" class="hidden mt-4 text-sm text-blue-600 hover:underline cursor-pointer">Primeiro acesso? Crie a conta do gestor.</p>
+                    <p id="reset-system-link" class="hidden mt-4 text-sm text-red-600 hover:underline cursor-pointer">Esqueceu a senha? Resetar o sistema.</p>
+                </div>
+            </div>
+
+            <!-- Dashboard do Gestor -->
+            <div id="manager-dashboard-view" class="view">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-4xl font-bold">Início</h2>
+                    <div id="user-greeting-manager" class="text-right"></div>
+                </div>
+                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-lg">
+                        <h3 class="text-2xl font-bold mb-4 border-b pb-2"><i class="fas fa-bullhorn mr-2 text-yellow-500"></i> Avisos Gerais</h3>
+                        <p id="announcements-text" class="text-gray-700 whitespace-pre-wrap">Carregando avisos...</p>
+                    </div>
+                    <div class="space-y-6">
+                        <div class="bg-white p-6 rounded-2xl shadow-lg">
+                            <h3 class="text-2xl font-bold mb-4"><i class="fas fa-image mr-2 text-green-500"></i> Imagem Principal</h3>
+                            <img id="homepage-image" src="https://placehold.co/400x250/e2e8f0/475569?text=Imagem+Principal" alt="Imagem da Home Page" class="rounded-lg w-full h-auto object-cover">
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl shadow-lg">
+                             <h3 class="text-2xl font-bold mb-4"><i class="fas fa-signature mr-2 text-purple-500"></i> Gerente</h3>
+                            <p id="manager-signature" class="text-lg italic text-gray-800">Carregando assinatura...</p>
+                        </div>
+                    </div>
+                    <div id="manager-upcoming-shifts" class="mt-6 bg-white p-6 rounded-2xl shadow-lg lg:col-span-3">
+                        <h3 class="text-2xl font-bold mb-4"><i class="fas fa-calendar-check mr-2 text-blue-500"></i> Próximos Plantões</h3>
+                        <div id="manager-upcoming-shifts-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard do Trabalhador -->
+            <div id="staff-dashboard-view" class="view">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-4xl font-bold">Minha Escala</h2>
+                     <div id="user-greeting-staff" class="text-right"></div>
+                </div>
+                
+                <!-- Checklist do Plantonista -->
+                <div id="daily-checklist-container" class="hidden mb-8"></div>
+
+                <!-- Escala Geral Visível para o Trabalhador -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg mb-8">
+                    <h3 class="text-2xl font-bold mb-4">Escala da Equipe</h3>
+                    <div id="staff-full-schedule-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
+                </div>
+                
+                <!-- Formulário de Permuta -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg">
+                    <h3 class="text-2xl font-bold mb-4">Solicitar Permuta</h3>
+                    <form id="swap-request-form" class="space-y-4">
+                        <div>
+                            <label for="my-shift-select" class="block font-medium">Meu plantão que desejo trocar:</label>
+                            <select id="my-shift-select" class="w-full p-2 border rounded-lg" required></select>
+                        </div>
+                        <div>
+                            <label for="colleague-select" class="block font-medium">Com o(a) colega:</label>
+                            <select id="colleague-select" class="w-full p-2 border rounded-lg" required></select>
+                        </div>
+                        <div>
+                            <label for="colleague-shift-select" class="block font-medium">Pelo plantão do(a) colega no dia:</label>
+                            <select id="colleague-shift-select" class="w-full p-2 border rounded-lg" required></select>
+                        </div>
+                        <button type="submit" class="btn-primary font-bold py-2 px-6 rounded-lg">Enviar Solicitação</button>
+                    </form>
+                </div>
+            </div>
+
+
+            <!-- Escala Geral (Gerente) -->
+            <div id="full-schedule-view" class="view manager-only">
+                <div class="flex justify-between items-center mb-6 flex-wrap gap-4">
+                    <h2 class="text-4xl font-bold">Escala Geral</h2>
+                    <div class="flex gap-4">
+                        <button id="build-monthly-schedule-button" class="btn-primary font-bold py-2 px-4 rounded-lg flex items-center"><i class="fas fa-calendar-alt mr-2"></i> Montar Escala do Mês</button>
+                        <button id="print-schedule-button" class="btn-secondary font-bold py-2 px-4 rounded-lg flex items-center"><i class="fas fa-print mr-2"></i> Imprimir Escala</button>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-lg">
+                    <input type="month" id="schedule-month-filter" class="p-2 border rounded-lg mb-4">
+                    <div id="full-schedule-list" class="space-y-4"></div>
+                </div>
+            </div>
+
+            <!-- Equipe (Gerente) -->
+            <div id="staff-view" class="view manager-only">
+                 <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-4xl font-bold">Equipe</h2>
+                    <button id="add-staff-button" class="btn-primary font-bold py-2 px-4 rounded-lg flex items-center"><i class="fas fa-user-plus mr-2"></i> Adicionar Membro</button>
+                </div>
+                <div id="staff-list" class="bg-white p-6 rounded-2xl shadow-lg"></div>
+            </div>
+
+            <!-- Solicitações de Permuta (Gerente) -->
+            <div id="requests-view" class="view manager-only">
+                <h2 class="text-4xl font-bold mb-6">Solicitações de Permuta</h2>
+                <div id="requests-list" class="bg-white p-6 rounded-2xl shadow-lg"></div>
+            </div>
+            
+            <!-- Relatórios (Gerente) -->
+            <div id="reports-view" class="view manager-only">
+                <h2 class="text-4xl font-bold mb-6">Relatórios Diários</h2>
+                <div class="bg-white p-6 rounded-2xl shadow-lg">
+                    <input type="date" id="report-date-filter" class="p-2 border rounded-lg mb-4">
+                    <div id="reports-list" class="space-y-4"></div>
+                </div>
+            </div>
+
+            <!-- Ajustes (Gerente) -->
+            <div id="settings-view" class="view manager-only">
+                <h2 class="text-4xl font-bold mb-6">Ajustes da Página Inicial</h2>
+                <form id="settings-form" class="space-y-6 bg-white p-8 rounded-2xl shadow-lg">
+                    <div>
+                        <label for="settings-image-url" class="block text-lg font-medium mb-2">URL da Imagem</label>
+                        <input type="url" id="settings-image-url" class="w-full p-2 border border-gray-300 rounded-lg" placeholder="https://exemplo.com/imagem.png">
+                    </div>
+                    <div>
+                        <label for="settings-signature" class="block text-lg font-medium mb-2">Assinatura do Gerente</label>
+                        <input type="text" id="settings-signature" class="w-full p-2 border border-gray-300 rounded-lg" placeholder="Nome Completo do Gerente">
+                    </div>
+                    <div>
+                        <label for="settings-announcements" class="block text-lg font-medium mb-2">Avisos Gerais</label>
+                        <textarea id="settings-announcements" rows="6" class="w-full p-2 border border-gray-300 rounded-lg"></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary font-bold py-2 px-6 rounded-lg">Salvar Alterações</button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modais -->
+    <div id="modal-container"></div>
+    
+    <!-- Toast de Notificação -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-green-500 text-white py-3 px-6 rounded-lg shadow-xl opacity-0 translate-y-10 transition-all duration-300">
+        <p id="toast-message"></p>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, doc, getDoc, setDoc, updateDoc, collection, onSnapshot, addDoc, query, where, getDocs, deleteDoc, runTransaction, serverTimestamp, writeBatch
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- CONFIGURAÇÃO ---
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-samu-escala-app';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- ESTADO DA APLICAÇÃO ---
+        let currentUser = null;
+        let staffList = [];
+        let schedule = [];
+        let swapRequests = [];
+        let dailyReports = [];
+        let unsubscribeListeners = [];
+
+        // --- ELEMENTOS DO DOM ---
+        const loginView = document.getElementById('login-view');
+        const sidebar = document.getElementById('sidebar');
+
+        // --- FUNÇÕES DE UTILIDADE ---
+        function showView(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active-view'));
+            document.getElementById(viewId)?.classList.add('active-view');
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            toastMessage.textContent = message;
+            toast.className = `fixed bottom-5 right-5 text-white py-3 px-6 rounded-lg shadow-xl transition-all duration-300 ${isError ? 'bg-red-500' : 'bg-green-500'}`;
+            toast.classList.remove('opacity-0', 'translate-y-10');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-10');
+            }, 3000);
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return 'Data inválida';
+            const date = new Date(dateString + 'T00:00:00-03:00');
+            return date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+        }
+        
+        function getTodayDateString() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function createModal(title, contentHtml, onConfirm, confirmText = 'Confirmar', isLarge = false) {
+            const modalId = `modal-${Date.now()}`;
+            const sizeClass = isLarge ? 'modal-content-large' : 'max-w-lg';
+            const modalHtml = `
+                <div id="${modalId}" class="modal-backdrop fixed inset-0 flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none">
+                    <div class="modal-content bg-white rounded-2xl shadow-2xl w-full p-8 transform scale-95 ${sizeClass}">
+                        <h3 class="text-2xl font-bold mb-6">${title}</h3>
+                        ${contentHtml}
+                        <div class="flex justify-end gap-4 mt-8">
+                            <button class="btn-secondary py-2 px-4 rounded-lg" data-close>Cancelar</button>
+                            <button class="btn-primary py-2 px-4 rounded-lg" data-confirm>${confirmText}</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('modal-container').insertAdjacentHTML('beforeend', modalHtml);
+
+            const modal = document.getElementById(modalId);
+            const confirmButton = modal.querySelector('[data-confirm]');
+
+            setTimeout(() => {
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                modal.querySelector('.modal-content').classList.remove('scale-95');
+            }, 10);
+
+            const closeModal = () => {
+                modal.classList.add('opacity-0', 'pointer-events-none');
+                modal.querySelector('.modal-content').classList.add('scale-95');
+                setTimeout(() => modal.remove(), 300);
+            };
+
+            confirmButton.addEventListener('click', async () => {
+                confirmButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Salvando...';
+                confirmButton.disabled = true;
+                const shouldClose = await onConfirm();
+                if (shouldClose) {
+                    closeModal();
+                } else {
+                    confirmButton.innerHTML = confirmText;
+                    confirmButton.disabled = false;
+                }
+            });
+            modal.querySelector('[data-close]').addEventListener('click', closeModal);
+        }
+
+        // --- LÓGICA DE LOGIN E INICIALIZAÇÃO ---
+        function handleLogout() {
+            currentUser = null;
+            unsubscribeListeners.forEach(unsub => unsub());
+            unsubscribeListeners = [];
+            showView('login-view');
+            sidebar.classList.add('hidden');
+            document.getElementById('login-username-input').value = '';
+            document.getElementById('login-password-input').value = '';
+            checkManagerExists();
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username-input').value.trim();
+            const password = document.getElementById('login-password-input').value.trim();
+            if (!username || !password) return;
+            const loginButton = e.target.querySelector('button[type="submit"]');
+            loginButton.disabled = true;
+
+            try {
+                const usersRef = collection(db, 'artifacts', appId, 'public/data/staff');
+                const q = query(usersRef, where("username", "==", username), where("password", "==", password));
+                const querySnapshot = await getDocs(q);
+
+                if (!querySnapshot.empty) {
+                    currentUser = { id: querySnapshot.docs[0].id, ...querySnapshot.docs[0].data() };
+                    initializeAppState();
+                } else {
+                    document.getElementById('login-error').textContent = 'Nome de usuário ou senha inválidos.';
+                    document.getElementById('login-password-input').value = '';
+                }
+            } catch (error) {
+                console.error("Erro no login:", error);
+                document.getElementById('login-error').textContent = 'Ocorreu um erro. Tente novamente.';
+            } finally {
+                loginButton.disabled = false;
+            }
+        }
+        
+        async function handleManagerRegistration() {
+            const modalContent = `
+                <div class="space-y-4">
+                    <div><label class="block font-medium">Seu Nome Completo</label><input type="text" id="reg-name" class="w-full p-2 border rounded" required></div>
+                    <div><label class="block font-medium">Nome de Usuário</label><input type="text" id="reg-username" class="w-full p-2 border rounded" required></div>
+                    <div>
+                        <label class="block font-medium">Senha</label>
+                        <div class="relative">
+                            <input type="password" id="reg-password" class="w-full p-2 border rounded pr-10" required>
+                            <i class="fas fa-eye absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-gray-400 toggle-password"></i>
+                        </div>
+                    </div>
+                    <p class="text-sm text-gray-500">Este será o único administrador do sistema.</p>
+                </div>`;
+            
+            createModal('Registrar Conta do Gestor', modalContent, async () => {
+                const name = document.getElementById('reg-name').value.trim();
+                const username = document.getElementById('reg-username').value.trim();
+                const password = document.getElementById('reg-password').value.trim();
+
+                if (name && username && password) {
+                    try {
+                        const newUser = { name, username, password, role: 'manager', position: 'gestor' };
+                        const docRef = await addDoc(collection(db, 'artifacts', appId, 'public/data/staff'), newUser);
+                        currentUser = { id: docRef.id, ...newUser };
+                        showToast('Conta de gestor criada com sucesso! Entrando...');
+                        initializeAppState();
+                        return true;
+                    } catch (error) {
+                        console.error("Erro no registro do gestor:", error);
+                        showToast('Erro ao criar conta.', true);
+                        return false;
+                    }
+                } else {
+                    showToast('Por favor, preencha todos os campos.', true);
+                    return false;
+                }
+            }, 'Registrar e Entrar');
+        }
+        
+        async function handleSystemReset() {
+            createModal(
+                'Resetar Sistema',
+                '<p class="text-red-600">Você tem certeza? <strong>TODOS OS DADOS</strong> serão permanentemente apagados. Esta ação não pode ser desfeita.</p>',
+                async () => {
+                    showToast('Iniciando a reinicialização...');
+                    try {
+                        const collectionsToDelete = ['staff', 'schedule', 'swapRequests', 'dailyReports', 'settings'];
+                        for (const coll of collectionsToDelete) {
+                            const collectionPath = `artifacts/${appId}/public/data/${coll}`;
+                            const snapshot = await getDocs(collection(db, collectionPath));
+                            const batch = writeBatch(db);
+                            snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                            await batch.commit();
+                        }
+                        showToast('Sistema resetado com sucesso.');
+                        handleLogout();
+                        return true;
+                    } catch (error) {
+                        console.error("Erro ao resetar o sistema:", error);
+                        showToast('Falha ao resetar o sistema.', true);
+                        return false;
+                    }
+                },
+                'Sim, apagar tudo'
+            );
+        }
+
+        async function checkManagerExists() {
+            const usersRef = collection(db, 'artifacts', appId, 'public/data/staff');
+            const q = query(usersRef, where("role", "==", "manager"));
+            const snapshot = await getDocs(q);
+            const managerExists = !snapshot.empty;
+            
+            document.getElementById('register-manager-link').classList.toggle('hidden', managerExists);
+            document.getElementById('reset-system-link').classList.toggle('hidden', !managerExists);
+        }
+
+        function initializeAppState() {
+            loginView.classList.remove('active-view');
+            sidebar.classList.remove('hidden');
+            setupNavigation();
+            setupListeners();
+
+            if (currentUser.role === 'manager') {
+                document.getElementById('user-greeting-manager').innerHTML = `<p class="font-bold">${currentUser.name}</p><p class="text-sm text-gray-500">Gestor(a)</p>`;
+                document.getElementById('report-date-filter').value = getTodayDateString();
+                showView('manager-dashboard-view');
+            } else {
+                document.getElementById('user-greeting-staff').innerHTML = `<p class="font-bold">${currentUser.name}</p><p class="text-sm text-gray-500">${currentUser.position === 'condutor' ? 'Condutor(a)' : 'Técnico(a)'}</p>`;
+                showView('staff-dashboard-view');
+            }
+        }
+
+        function setupNavigation() {
+            const container = document.getElementById('nav-links-container');
+            let links = '';
+            if (currentUser.role === 'manager') {
+                links = `
+                    <li><a href="#" class="nav-link text-lg flex items-center p-2 rounded-lg hover:bg-blue-700" data-view="manager-dashboard-view"><i class="fas fa-home w-8 text-center"></i> Início</a></li>
+                    <li><a href="#" class="nav-link text-lg flex items-center p-2 rounded-lg hover:bg-blue-700" data-view="full-schedule-view"><i class="fas fa-calendar-week w-8 text-center"></i> Escala Geral</a></li>
+                    <li><a href="#" class="nav-link text-lg flex items-center p-2 rounded-lg hover:bg-blue-700" data-view="staff-view"><i class="fas fa-users w-8 text-center"></i> Equipe</a></li>
+                    <li class="relative"><a href="#" class="nav-link text-lg flex items-center p-2 rounded-lg hover:bg-blue-700" data-view="requests-view"><i class="fas fa-exchange-alt w-8 text-center"></i> Permutas<span id="notification-badge" class="notification-badge"></span></a></li>
+                    <li><a href="#" class="nav-link text-lg flex items-center p-2 rounded-lg hover:bg-blue-700" data-view="reports-view"><i class="fas fa-file-alt w-8 text-center"></i> Relatórios</a></li>
+                    <li><a href="#" class="nav-link text-lg flex items-center p-2 rounded-lg hover:bg-blue-700" data-view="settings-view"><i class="fas fa-cog w-8 text-center"></i> Ajustes</a></li>
+                `;
+            } else {
+                 links = `<li><a href="#" class="nav-link text-lg flex items-center p-2 rounded-lg hover:bg-blue-700" data-view="staff-dashboard-view"><i class="fas fa-calendar-alt w-8 text-center"></i> Minha Escala</a></li>`;
+            }
+            links += `<li><a href="#" id="logout-button" class="text-lg flex items-center p-2 rounded-lg hover:bg-blue-700"><i class="fas fa-sign-out-alt w-8 text-center"></i> Sair</a></li>`;
+            container.innerHTML = links;
+            
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    showView(e.currentTarget.dataset.view);
+                });
+            });
+            document.getElementById('logout-button').addEventListener('click', handleLogout);
+        }
+
+        // --- LISTENERS ---
+        function setupListeners() {
+            unsubscribeListeners.forEach(unsub => unsub());
+            unsubscribeListeners = [];
+
+            const staffRef = collection(db, 'artifacts', appId, 'public/data/staff');
+            const unsubStaff = onSnapshot(staffRef, (snapshot) => {
+                staffList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                if (currentUser) {
+                    currentUser.role === 'manager' ? renderStaffList() : populateSwapRequestForm();
+                }
+            });
+
+            const scheduleRef = collection(db, 'artifacts', appId, 'public/data/schedule');
+            const unsubSchedule = onSnapshot(scheduleRef, (snapshot) => {
+                schedule = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                if (currentUser) {
+                    if (currentUser.role === 'staff') {
+                        renderStaffDashboard();
+                    } else {
+                        renderFullSchedule();
+                        renderUpcomingShiftsForManager();
+                        renderSwapRequests();
+                    }
+                }
+            });
+
+            const settingsRef = doc(db, 'artifacts', appId, 'public/data/settings', 'homepage');
+            const unsubSettings = onSnapshot(settingsRef, (doc) => {
+                const settings = doc.exists() ? doc.data() : {};
+                renderHomepage(settings);
+                if (currentUser?.role === 'manager') {
+                    populateSettingsForm(settings);
+                }
+            });
+            
+            if (currentUser.role === 'manager') {
+                const requestsRef = collection(db, 'artifacts', appId, 'public/data/swapRequests');
+                const q = query(requestsRef, where("status", "==", "pending"));
+                const unsubRequests = onSnapshot(q, (snapshot) => {
+                    swapRequests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderSwapRequests();
+                    updateNotificationBadge();
+                });
+
+                const reportsRef = collection(db, 'artifacts', appId, 'public/data/dailyReports');
+                const unsubReports = onSnapshot(reportsRef, (snapshot) => {
+                    dailyReports = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderReports();
+                });
+                unsubscribeListeners.push(unsubRequests, unsubReports);
+            }
+
+            unsubscribeListeners.push(unsubStaff, unsubSchedule, unsubSettings);
+        }
+
+        // --- RENDERIZAÇÃO ---
+        function updateNotificationBadge() {
+            const badge = document.getElementById('notification-badge');
+            if (badge) {
+                if (swapRequests.length > 0) {
+                    badge.textContent = swapRequests.length;
+                    badge.style.display = 'block';
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+        }
+
+        function renderHomepage(settings) {
+            document.getElementById('announcements-text').textContent = settings.announcements || 'Nenhum aviso no momento.';
+            document.getElementById('manager-signature').textContent = settings.signature || 'Assinatura não definida.';
+            const homepageImage = document.getElementById('homepage-image');
+            homepageImage.src = settings.imageUrl || 'https://placehold.co/400x250/e2e8f0/475569?text=Sem+Imagem';
+            homepageImage.onerror = () => { homepageImage.src = 'https://placehold.co/400x250/e2e8f0/475569?text=Erro+ao+carregar'; };
+        }
+
+        function populateSettingsForm(settings) {
+            const form = document.getElementById('settings-form');
+            if(form) {
+                form.querySelector('#settings-image-url').value = settings.imageUrl || '';
+                form.querySelector('#settings-signature').value = settings.signature || '';
+                form.querySelector('#settings-announcements').value = settings.announcements || '';
+            }
+        }
+
+        function renderStaffDashboard() {
+            renderStaffFullSchedule();
+            populateSwapRequestForm();
+            renderDailyChecklist();
+        }
+
+        function renderFullSchedule() {
+            const list = document.getElementById('full-schedule-list');
+            if (!list) return;
+
+            const filterValue = document.getElementById('schedule-month-filter').value;
+            const [year, month] = filterValue ? filterValue.split('-') : [null, null];
+
+            const filteredShifts = schedule
+                .filter(s => {
+                    if (!year || !month) return true;
+                    const shiftDate = new Date(s.date + 'T00:00:00-03:00');
+                    return shiftDate.getFullYear() == year && (shiftDate.getMonth() + 1) == month;
+                })
+                .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            if (filteredShifts.length === 0) {
+                list.innerHTML = '<p class="text-center text-gray-500 py-8">Nenhuma escala encontrada para este mês.</p>';
+                return;
+            }
+
+            list.innerHTML = filteredShifts.map(shift => {
+                const driver = staffList.find(s => s.id === shift.driverId);
+                const technician = staffList.find(s => s.id === shift.technicianId);
+                return `
+                    <div class="flex items-center p-3 border-b last:border-b-0 hover:bg-gray-50 rounded-lg">
+                        <div class="font-bold w-1/3">${formatDate(shift.date)}</div>
+                        <div class="w-2/3 grid grid-cols-2 gap-2 text-sm">
+                            <p><strong>C:</strong> ${driver ? driver.name : 'Vago'}</p>
+                            <p><strong>T:</strong> ${technician ? technician.name : 'Vago'}</p>
+                        </div>
+                        <button data-id="${shift.id}" class="delete-shift-btn btn-danger text-sm py-1 px-3 rounded-lg ml-auto no-print"><i class="fas fa-trash"></i></button>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function renderUpcomingShiftsForManager() {
+            const list = document.getElementById('manager-upcoming-shifts-list');
+            if (!list) return;
+
+            const upcoming = schedule
+                .filter(s => new Date(s.date) >= new Date(getTodayDateString()))
+                .sort((a, b) => new Date(a.date) - new Date(b.date))
+                .slice(0, 5);
+
+            if (upcoming.length === 0) {
+                list.innerHTML = '<p class="text-center text-gray-500 py-4">Nenhum plantão futuro agendado.</p>';
+                return;
+            }
+
+            list.innerHTML = upcoming.map(shift => {
+                const driver = staffList.find(s => s.id === shift.driverId);
+                const technician = staffList.find(s => s.id === shift.technicianId);
+                 return `
+                    <div class="flex items-center p-3 border-b last:border-b-0">
+                        <div class="font-bold w-1/3">${formatDate(shift.date)}</div>
+                        <div class="w-2/3 grid grid-cols-2 gap-2 text-sm">
+                            <p><strong>C:</strong> ${driver ? driver.name : 'Vago'}</p>
+                            <p><strong>T:</strong> ${technician ? technician.name : 'Vago'}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderStaffList() {
+            const list = document.getElementById('staff-list');
+            if (!list) return;
+
+            list.innerHTML = staffList.map(staff => `
+                <div class="flex justify-between items-center p-4 border-b last:border-b-0">
+                    <div>
+                        <p class="font-bold text-lg">${staff.name}</p>
+                        <p class="text-sm text-gray-500 capitalize">${staff.position || 'N/A'} | Usuário: ${staff.username || 'N/A'}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button data-id="${staff.id}" class="edit-staff-btn btn-secondary text-sm py-1 px-3 rounded-lg"><i class="fas fa-pencil-alt"></i></button>
+                        ${staff.role !== 'manager' ? `<button data-id="${staff.id}" class="delete-staff-btn btn-danger text-sm py-1 px-3 rounded-lg"><i class="fas fa-trash"></i></button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderStaffFullSchedule() {
+            const list = document.getElementById('staff-full-schedule-list');
+            if (!list) return;
+
+            const futureShifts = schedule
+                .filter(s => new Date(s.date) >= new Date(getTodayDateString()))
+                .sort((a,b) => new Date(a.date) - new Date(b.date));
+            
+            if (futureShifts.length === 0) {
+                list.innerHTML = '<p class="text-center text-gray-500 py-8">Nenhuma escala futura encontrada.</p>';
+                return;
+            }
+
+            list.innerHTML = futureShifts.map(shift => {
+                const driver = staffList.find(s => s.id === shift.driverId);
+                const technician = staffList.find(s => s.id === shift.technicianId);
+                const isMyShift = shift.driverId === currentUser.id || shift.technicianId === currentUser.id;
+
+                return `
+                    <div class="flex items-center p-3 border-b ${isMyShift ? 'highlight-shift' : ''}">
+                        <div class="font-bold w-1/3">${formatDate(shift.date)}</div>
+                        <div class="w-2/3 grid grid-cols-2 gap-2 text-sm">
+                            <p><strong>C:</strong> ${driver ? driver.name : 'Vago'}</p>
+                            <p><strong>T:</strong> ${technician ? technician.name : 'Vago'}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderDailyChecklist() {
+            const container = document.getElementById('daily-checklist-container');
+            if (!container) return;
+
+            const today = getTodayDateString();
+            const todayShift = schedule.find(s => s.date === today && (s.driverId === currentUser.id || s.technicianId === currentUser.id));
+
+            if (!todayShift) {
+                container.classList.add('hidden');
+                return;
+            }
+            
+            let formHtml = '';
+            if (currentUser.position === 'condutor') {
+                formHtml = `
+                    <h3 class="text-xl font-bold mb-2"><i class="fas fa-truck-medical mr-2"></i> Checklist do Condutor</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="mileage-input" class="block font-medium">Quilometragem:</label>
+                            <input type="number" id="mileage-input" class="w-full p-2 border rounded-lg" placeholder="Ex: 123456">
+                        </div>
+                        <div>
+                            <label for="damage-input" class="block font-medium">Avarias no veículo:</label>
+                            <input type="text" id="damage-input" class="w-full p-2 border rounded-lg" placeholder="Descreva ou 'Nenhuma'">
+                        </div>
+                    </div>
+                `;
+            } else if (currentUser.position === 'tecnico') {
+                formHtml = `
+                    <h3 class="text-xl font-bold mb-2"><i class="fas fa-briefcase-medical mr-2"></i> Checklist do Técnico</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="equipment-input" class="block font-medium">Alterações em equipamentos:</label>
+                            <input type="text" id="equipment-input" class="w-full p-2 border rounded-lg" placeholder="Descreva ou 'Nenhuma'">
+                        </div>
+                        <div>
+                            <label for="supplies-input" class="block font-medium">Pendências de insumos:</label>
+                            <input type="text" id="supplies-input" class="w-full p-2 border rounded-lg" placeholder="Descreva ou 'Nenhum'">
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="bg-yellow-100 border-l-4 border-yellow-500 p-6 rounded-2xl shadow-lg">
+                    <form id="daily-checklist-form">
+                        ${formHtml}
+                        <button type="submit" class="mt-4 btn-primary font-bold py-2 px-6 rounded-lg">Salvar Checklist</button>
+                    </form>
+                </div>
+            `;
+            container.classList.remove('hidden');
+        }
+
+        function populateSwapRequestForm() {
+            const myShiftSelect = document.getElementById('my-shift-select');
+            const myShifts = schedule
+                .filter(s => new Date(s.date) >= new Date(getTodayDateString()) && (s.driverId === currentUser.id || s.technicianId === currentUser.id))
+                .sort((a,b) => new Date(a.date) - new Date(b.date));
+            myShiftSelect.innerHTML = '<option value="">Selecione seu plantão</option>' + myShifts.map(s => `<option value="${s.id}">${formatDate(s.date)}</option>`).join('');
+
+            const colleagueSelect = document.getElementById('colleague-select');
+            const colleagues = staffList.filter(s => s.id !== currentUser.id && s.position === currentUser.position);
+            colleagueSelect.innerHTML = '<option value="">Selecione um(a) colega</option>' + colleagues.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            
+            colleagueSelect.addEventListener('change', (e) => {
+                const colleagueId = e.target.value;
+                const colleagueShiftSelect = document.getElementById('colleague-shift-select');
+                if (!colleagueId) {
+                    colleagueShiftSelect.innerHTML = '';
+                    return;
+                }
+                const colleagueShifts = schedule
+                    .filter(s => new Date(s.date) >= new Date(getTodayDateString()) && (s.driverId === colleagueId || s.technicianId === colleagueId))
+                    .sort((a,b) => new Date(a.date) - new Date(b.date));
+                colleagueShiftSelect.innerHTML = '<option value="">Selecione o plantão do(a) colega</option>' + colleagueShifts.map(s => `<option value="${s.id}">${formatDate(s.date)}</option>`).join('');
+            });
+        }
+
+        function renderSwapRequests() {
+            const list = document.getElementById('requests-list');
+            if (!list) return;
+
+            if (swapRequests.length === 0) {
+                list.innerHTML = '<p class="text-center text-gray-500 py-8">Nenhuma solicitação de permuta pendente.</p>';
+                return;
+            }
+
+            list.innerHTML = swapRequests.map(req => {
+                const requester = staffList.find(s => s.id === req.requesterId);
+                const target = staffList.find(s => s.id === req.targetId);
+                const requesterShift = schedule.find(s => s.id === req.requesterShiftId);
+                const targetShift = schedule.find(s => s.id === req.targetShiftId);
+
+                if (!requester || !target || !requesterShift || !targetShift) {
+                    return `<div class="p-4 border-b last:border-b-0 text-gray-400">Solicitação inválida (dados de usuário ou plantão ausentes).</div>`;
+                }
+
+                return `
+                    <div class="p-4 border-b last:border-b-0">
+                        <p><strong>Solicitante:</strong> ${requester.name}</p>
+                        <p><strong>Alvo:</strong> ${target.name}</p>
+                        <p class="text-sm text-gray-600"><strong>Trocar:</strong> ${formatDate(requesterShift.date)}</p>
+                        <p class="text-sm text-gray-600"><strong>Por:</strong> ${formatDate(targetShift.date)}</p>
+                        <div class="mt-2 flex gap-2">
+                            <button data-id="${req.id}" class="approve-swap-btn bg-green-500 hover:bg-green-600 text-white text-sm py-1 px-3 rounded-lg">Aprovar</button>
+                            <button data-id="${req.id}" class="deny-swap-btn btn-danger text-sm py-1 px-3 rounded-lg">Negar</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function renderReports() {
+            const list = document.getElementById('reports-list');
+            if (!list) return;
+
+            const filterValue = document.getElementById('report-date-filter').value;
+            
+            const filteredReports = dailyReports
+                .filter(report => !filterValue || report.date === filterValue)
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if(filteredReports.length === 0) {
+                list.innerHTML = '<p class="text-center text-gray-500 py-8">Nenhum relatório encontrado para a data selecionada.</p>';
+                return;
+            }
+
+            list.innerHTML = filteredReports.map(report => {
+                return `
+                <div class="bg-gray-50 p-4 rounded-lg border">
+                    <h4 class="font-bold text-lg">${formatDate(report.date)}</h4>
+                    <div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        ${report.driverSignature ? `
+                        <div>
+                            <p class="font-semibold">Condutor: ${report.driverSignature}</p>
+                            <p><strong>KM:</strong> ${report.mileage || 'Não informado'}</p>
+                            <p><strong>Avarias:</strong> ${report.damageReport || 'Nenhuma'}</p>
+                        </div>
+                        ` : ''}
+                        ${report.technicianSignature ? `
+                        <div>
+                            <p class="font-semibold">Técnico(a): ${report.technicianSignature}</p>
+                            <p><strong>Equipamentos:</strong> ${report.equipmentReport || 'Nenhuma alteração'}</p>
+                            <p><strong>Insumos:</strong> ${report.suppliesReport || 'Nenhuma pendência'}</p>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // --- LÓGICA DE DADOS (CRUD) ---
+        async function handleBuildMonthlySchedule() {
+            const modalContent = `<div class="space-y-4">
+                <label for="schedule-modal-month-filter" class="block font-medium">Selecione o mês para montar a escala:</label>
+                <input type="month" id="schedule-modal-month-filter" class="w-full p-2 border rounded-lg">
+            </div>`;
+
+            createModal('Selecionar Mês', modalContent, async () => {
+                const monthFilter = document.getElementById('schedule-modal-month-filter').value;
+                if (!monthFilter) {
+                    showToast('Por favor, selecione um mês.', true);
+                    return false; // Manter modal aberto
+                }
+                
+                // Fechar o modal de seleção e abrir o modal da escala
+                setTimeout(() => openMonthlyScheduleEditor(monthFilter), 10);
+                return true; // Fechar modal atual
+            }, 'Avançar');
+        }
+
+        function openMonthlyScheduleEditor(monthFilter) {
+            const today = new Date();
+            today.setHours(0,0,0,0);
+
+            const [year, month] = monthFilter.split('-').map(Number);
+            const firstDayOfMonth = new Date(year, month - 1, 1);
+            
+            const daysInMonth = new Date(year, month, 0).getDate();
+            const monthName = new Date(year, month - 1).toLocaleString('pt-BR', { month: 'long' });
+            
+            const drivers = staffList.filter(s => s.position === 'condutor');
+            const technicians = staffList.filter(s => s.position === 'tecnico');
+            
+            const driverOptions = '<option value="">Vago</option>' + drivers.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+            const technicianOptions = '<option value="">Vago</option>' + technicians.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+
+            let tableRows = '';
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+                const dayDate = new Date(year, month - 1, day, 12); // Use noon to avoid timezone issues
+                const weekDay = dayDate.toLocaleDateString('pt-BR', { weekday: 'short' });
+
+                const existingShift = schedule.find(s => s.date === date);
+                
+                tableRows += `
+                    <tr class="border-b ${dayDate < today ? 'bg-gray-200 opacity-70' : ''}" data-date="${date}">
+                        <td class="p-2 font-medium">${String(day).padStart(2, '0')} (${weekDay})</td>
+                        <td><select class="w-full p-2 border rounded schedule-driver-select" ${dayDate < today ? 'disabled' : ''}>${driverOptions.replace(`value="${existingShift?.driverId}"`, `value="${existingShift?.driverId}" selected`)}</select></td>
+                        <td><select class="w-full p-2 border rounded schedule-technician-select" ${dayDate < today ? 'disabled' : ''}>${technicianOptions.replace(`value="${existingShift?.technicianId}"`, `value="${existingShift?.technicianId}" selected`)}</select></td>
+                    </tr>`;
+            }
+
+            const modalContent = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left" id="monthly-schedule-table">
+                        <thead class="bg-gray-100"><tr><th class="p-2">Dia</th><th class="p-2">Condutor(a)</th><th class="p-2">Técnico(a)</th></tr></thead>
+                        <tbody>${tableRows}</tbody>
+                    </table>
+                </div>`;
+            
+            createModal(`Montar Escala de ${monthName}/${year}`, modalContent, async () => {
+                try {
+                    const batch = writeBatch(db);
+                    
+                    const shiftsInMonth = schedule.filter(s => s.date.startsWith(monthFilter) && new Date(s.date) >= today);
+                    shiftsInMonth.forEach(shift => {
+                        batch.delete(doc(db, `artifacts/${appId}/public/data/schedule/${shift.id}`));
+                    });
+
+                    const rows = document.querySelectorAll('#monthly-schedule-table tbody tr');
+                    rows.forEach(row => {
+                         const date = row.dataset.date;
+                         const rowDate = new Date(date + 'T12:00:00Z');
+                         if (rowDate >= today) {
+                            const driverId = row.querySelector('.schedule-driver-select').value;
+                            const technicianId = row.querySelector('.schedule-technician-select').value;
+                            
+                            if (driverId || technicianId) { // Save even if one is selected
+                                const newShiftRef = doc(collection(db, `artifacts/${appId}/public/data/schedule`));
+                                batch.set(newShiftRef, { date, driverId: driverId || null, technicianId: technicianId || null });
+                            }
+                         }
+                    });
+
+                    await batch.commit();
+                    showToast('Escala do mês salva com sucesso!');
+                    return true;
+                } catch (error) {
+                    console.error("Erro ao salvar escala mensal:", error);
+                    showToast('Erro ao salvar escala.', true);
+                    return false;
+                }
+            }, 'Salvar Escala do Mês', true);
+        }
+
+        async function handleAddStaff() {
+            const modalContent = `
+                <div class="space-y-4">
+                    <div>
+                        <label class="block font-medium">Nome Completo</label>
+                        <input type="text" id="new-staff-name" class="w-full p-2 border rounded" required>
+                    </div>
+                    <div>
+                        <label class="block font-medium">Função</label>
+                        <select id="new-staff-position" class="w-full p-2 border rounded">
+                            <option value="condutor">Condutor(a) Socorrista</option>
+                            <option value="tecnico">Técnico(a) de Enfermagem</option>
+                        </select>
+                    </div>
+                     <div>
+                        <label class="block font-medium">Nome de Usuário</label>
+                        <input type="text" id="new-staff-username" class="w-full p-2 border rounded" required>
+                    </div>
+                    <div>
+                        <label class="block font-medium">Senha</label>
+                        <div class="relative">
+                            <input type="password" id="new-staff-password" class="w-full p-2 border rounded pr-10" required>
+                            <i class="fas fa-eye absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-gray-400 toggle-password"></i>
+                        </div>
+                    </div>
+                </div>`;
+            createModal('Adicionar Membro da Equipe', modalContent, async () => {
+                const name = document.getElementById('new-staff-name').value.trim();
+                const position = document.getElementById('new-staff-position').value;
+                const username = document.getElementById('new-staff-username').value.trim();
+                const password = document.getElementById('new-staff-password').value.trim();
+                if (name && position && username && password) {
+                    try {
+                        await addDoc(collection(db, 'artifacts', appId, 'public/data/staff'), { name, position, username, password, role: 'staff' });
+                        showToast('Membro adicionado com sucesso!');
+                        return true;
+                    } catch (error) {
+                        console.error("Erro ao adicionar membro:", error);
+                        showToast('Erro ao adicionar membro.', true);
+                        return false;
+                    }
+                } else {
+                    showToast('Por favor, preencha todos os campos.', true);
+                    return false;
+                }
+            }, 'Adicionar');
+        }
+        
+        async function handleEditStaff(staffId) {
+            const staffMember = staffList.find(s => s.id === staffId);
+            if (!staffMember) return;
+
+            const modalContent = `
+                <div class="space-y-4">
+                    <div> <label class="block font-medium">Nome Completo</label> <input type="text" id="edit-staff-name" class="w-full p-2 border rounded" value="${staffMember.name}" required> </div>
+                    <div>
+                        <label class="block font-medium">Função</label>
+                        <select id="edit-staff-position" class="w-full p-2 border rounded" ${staffMember.role === 'manager' ? 'disabled' : ''}>
+                            <option value="condutor" ${staffMember.position === 'condutor' ? 'selected' : ''}>Condutor(a) Socorrista</option>
+                            <option value="tecnico" ${staffMember.position === 'tecnico' ? 'selected' : ''}>Técnico(a) de Enfermagem</option>
+                            ${staffMember.role === 'manager' ? '<option value="gestor" selected>Gestor</option>' : ''}
+                        </select>
+                    </div>
+                    <div> <label class="block font-medium">Nome de Usuário</label> <input type="text" id="edit-staff-username" class="w-full p-2 border rounded" value="${staffMember.username || ''}" required> </div>
+                    <div>
+                        <label class="block font-medium">Nova Senha</label>
+                        <div class="relative">
+                             <input type="password" id="edit-staff-password" class="w-full p-2 border rounded pr-10" placeholder="Deixe em branco para não alterar">
+                             <i class="fas fa-eye absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-gray-400 toggle-password"></i>
+                        </div>
+                    </div>
+                </div>`;
+            
+            createModal('Editar Membro da Equipe', modalContent, async () => {
+                const updatedData = {
+                    name: document.getElementById('edit-staff-name').value.trim(),
+                    position: document.getElementById('edit-staff-position').value,
+                    username: document.getElementById('edit-staff-username').value.trim(),
+                };
+                const newPassword = document.getElementById('edit-staff-password').value.trim();
+                if (newPassword) {
+                    updatedData.password = newPassword;
+                }
+
+                if (updatedData.name && updatedData.position && updatedData.username) {
+                    try {
+                        await updateDoc(doc(db, 'artifacts', appId, 'public/data/staff', staffId), updatedData);
+                        showToast('Dados atualizados com sucesso!');
+                        return true;
+                    } catch (error) {
+                         console.error("Erro ao editar membro:", error);
+                         showToast('Erro ao editar membro.', true);
+                         return false;
+                    }
+                } else {
+                    showToast('Por favor, preencha os campos obrigatórios.', true);
+                    return false;
+                }
+            }, 'Salvar Alterações');
+        }
+
+        async function deleteStaff(staffId) {
+             createModal('Confirmar Exclusão', '<p>Tem certeza que deseja remover este membro? Ele será removido de todas as escalas futuras. Esta ação não pode ser desfeita.</p>', async () => {
+                try {
+                    const batch = writeBatch(db);
+                    
+                    // Remove from future shifts
+                    const futureShiftsQuery = query(collection(db, `artifacts/${appId}/public/data/schedule`), where('date', '>=', getTodayDateString()));
+                    const futureShiftsSnapshot = await getDocs(futureShiftsQuery);
+                    
+                    futureShiftsSnapshot.forEach(shiftDoc => {
+                        const shiftData = shiftDoc.data();
+                        let updated = false;
+                        if (shiftData.driverId === staffId) {
+                            shiftData.driverId = null;
+                            updated = true;
+                        }
+                        if (shiftData.technicianId === staffId) {
+                            shiftData.technicianId = null;
+                            updated = true;
+                        }
+                        if (updated) {
+                            batch.update(shiftDoc.ref, { driverId: shiftData.driverId, technicianId: shiftData.technicianId });
+                        }
+                    });
+
+                    // Delete the staff member
+                    const staffRef = doc(db, 'artifacts', appId, 'public/data/staff', staffId);
+                    batch.delete(staffRef);
+
+                    await batch.commit();
+                    showToast('Membro removido com sucesso!');
+                    return true;
+                } catch(e) {
+                    console.error("Erro ao remover membro: ", e);
+                    showToast('Erro ao remover membro.', true);
+                    return false;
+                }
+             }, "Sim, remover");
+        }
+        
+        async function deleteShift(shiftId) {
+            createModal('Confirmar Exclusão', '<p>Tem certeza que deseja remover este plantão?</p>', async () => {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public/data/schedule', shiftId));
+                    showToast('Plantão removido com sucesso!');
+                    return true;
+                } catch(e) {
+                    console.error("Erro ao remover plantão: ", e);
+                    showToast('Erro ao remover plantão.', true);
+                    return false;
+                }
+            }, "Sim, remover");
+        }
+
+        async function handleSwapRequestSubmit(e) {
+            e.preventDefault();
+            const form = e.target;
+            const myShiftId = form.querySelector('#my-shift-select').value;
+            const colleagueId = form.querySelector('#colleague-select').value;
+            const colleagueShiftId = form.querySelector('#colleague-shift-select').value;
+
+            if (!myShiftId || !colleagueId || !colleagueShiftId) {
+                showToast('Por favor, preencha todos os campos para a permuta.', true);
+                return;
+            }
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public/data/swapRequests'), {
+                    requesterId: currentUser.id,
+                    requesterShiftId: myShiftId,
+                    targetId: colleagueId,
+                    targetShiftId: colleagueShiftId,
+                    status: 'pending',
+                    requesterPosition: currentUser.position,
+                    createdAt: serverTimestamp()
+                });
+                showToast('Solicitação de permuta enviada com sucesso!');
+                form.reset();
+                populateSwapRequestForm();
+            } catch (error) {
+                console.error("Erro ao enviar solicitação de permuta:", error);
+                showToast('Ocorreu um erro ao enviar a solicitação.', true);
+            }
+        }
+
+        async function updateSwapRequest(requestId, newStatus) {
+            const requestRef = doc(db, 'artifacts', appId, 'public/data/swapRequests', requestId);
+            if (newStatus === 'approved') {
+                try {
+                    await runTransaction(db, async (transaction) => {
+                        const requestDoc = await transaction.get(requestRef);
+                        if (!requestDoc.exists()) throw new Error("Solicitação não encontrada!");
+                        const reqData = requestDoc.data();
+
+                        const requesterShiftRef = doc(db, 'artifacts', appId, 'public/data/schedule', reqData.requesterShiftId);
+                        const targetShiftRef = doc(db, 'artifacts', appId, 'public/data/schedule', reqData.targetShiftId);
+                        const [requesterShiftDoc, targetShiftDoc] = await Promise.all([transaction.get(requesterShiftRef), transaction.get(targetShiftRef)]);
+
+                        if (!requesterShiftDoc.exists() || !targetShiftDoc.exists()) throw new Error("Um dos plantões não foi encontrado!");
+
+                        const fieldToUpdate = reqData.requesterPosition === 'condutor' ? 'driverId' : 'technicianId';
+                        transaction.update(requesterShiftRef, { [fieldToUpdate]: reqData.targetId });
+                        transaction.update(targetShiftRef, { [fieldToUpdate]: reqData.requesterId });
+                        transaction.update(requestRef, { status: newStatus });
+                    });
+                    showToast('Permuta aprovada com sucesso!');
+                } catch (e) {
+                    console.error("Erro na transação de aprovação: ", e);
+                    showToast(`Erro ao aprovar permuta: ${e.message}`, true);
+                }
+            } else {
+                await updateDoc(requestRef, { status: newStatus });
+                showToast('Solicitação negada.');
+            }
+        }
+        
+        async function handleSaveSettings(e) {
+            e.preventDefault();
+            const settingsData = {
+                imageUrl: document.getElementById('settings-image-url').value,
+                signature: document.getElementById('settings-signature').value,
+                announcements: document.getElementById('settings-announcements').value,
+            };
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public/data/settings/homepage'), settingsData, { merge: true });
+                showToast('Ajustes salvos com sucesso!');
+            } catch (e) {
+                console.error("Erro ao salvar ajustes:", e);
+                showToast('Erro ao salvar ajustes.', true);
+            }
+        }
+        
+        function handlePrintSchedule() {
+            const monthFilter = document.getElementById('schedule-month-filter').value;
+            const monthName = monthFilter ? new Date(monthFilter + '-02').toLocaleString('pt-BR', { month: 'long', year: 'numeric' }) : 'Geral';
+            const scheduleContent = document.getElementById('full-schedule-list').innerHTML;
+            
+            const printWindow = window.open('', '', 'height=600,width=800');
+            printWindow.document.write('<html><head><title>Escala Mensal - ' + monthName + '</title>');
+            printWindow.document.write('<style>body{font-family:sans-serif;}.shift{display:flex;align-items:center;padding:8px;border-bottom:1px solid #eee;}.shift-date{font-weight:bold;width:33%;}.shift-team{width:67%;display:grid;grid-template-columns:1fr 1fr;gap:8px;} .no-print{display:none;}</style>');
+            printWindow.document.write('</head><body>');
+            printWindow.document.write('<h1>Escala - ' + monthName.charAt(0).toUpperCase() + monthName.slice(1) + '</h1>');
+            
+            // Convertendo a estrutura para uma mais simples para impressão
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = scheduleContent;
+            
+            let printHTML = '';
+            tempDiv.querySelectorAll('.flex.items-center').forEach(row => {
+                const date = row.querySelector('.font-bold').innerText;
+                const driver = row.querySelector('.grid p:nth-child(1)').innerText;
+                const technician = row.querySelector('.grid p:nth-child(2)').innerText;
+                printHTML += `<div class="shift"><div class="shift-date">${date}</div><div class="shift-team"><div>${driver}</div><div>${technician}</div></div></div>`;
+            });
+
+            printWindow.document.write(printHTML);
+            printWindow.document.write('</body></html>');
+            printWindow.document.close();
+            printWindow.focus();
+            setTimeout(() => { printWindow.print(); }, 500);
+        }
+
+        // --- EVENTOS ---
+        document.getElementById('login-form').addEventListener('submit', handleLogin);
+        document.getElementById('swap-request-form').addEventListener('submit', handleSwapRequestSubmit);
+        document.getElementById('settings-form')?.addEventListener('submit', handleSaveSettings);
+        document.getElementById('build-monthly-schedule-button').addEventListener('click', handleBuildMonthlySchedule);
+        document.getElementById('print-schedule-button').addEventListener('click', handlePrintSchedule);
+        document.getElementById('report-date-filter').addEventListener('change', renderReports);
+
+        document.body.addEventListener('submit', async (e) => {
+            if (e.target.id === 'daily-checklist-form') {
+                e.preventDefault();
+                const today = getTodayDateString();
+                const reportRef = doc(db, 'artifacts', appId, 'public/data/dailyReports', today);
+                let reportData = {};
+                if (currentUser.position === 'condutor') {
+                    reportData.mileage = document.getElementById('mileage-input').value;
+                    reportData.damageReport = document.getElementById('damage-input').value;
+                    reportData.driverSignature = currentUser.name;
+                    reportData.driverTimestamp = serverTimestamp();
+                } else {
+                    reportData.equipmentReport = document.getElementById('equipment-input').value;
+                    reportData.suppliesReport = document.getElementById('supplies-input').value;
+                    reportData.technicianSignature = currentUser.name;
+                    reportData.technicianTimestamp = serverTimestamp();
+                }
+                try {
+                    await setDoc(reportRef, { date: today, ...reportData }, { merge: true });
+                    showToast('Checklist salvo com sucesso!');
+                    e.target.closest('#daily-checklist-container').classList.add('hidden');
+                } catch (error) {
+                    console.error("Erro ao salvar checklist:", error);
+                    showToast('Erro ao salvar checklist.', true);
+                }
+            }
+        });
+
+        document.body.addEventListener('click', (e) => {
+            if (e.target.closest('#register-manager-link')) handleManagerRegistration();
+            if (e.target.closest('#reset-system-link')) handleSystemReset();
+            if (e.target.closest('#add-staff-button')) handleAddStaff();
+            if (e.target.closest('.edit-staff-btn')) handleEditStaff(e.target.closest('.edit-staff-btn').dataset.id);
+            if (e.target.closest('.delete-staff-btn')) deleteStaff(e.target.closest('.delete-staff-btn').dataset.id);
+            if (e.target.closest('.delete-shift-btn')) deleteShift(e.target.closest('.delete-shift-btn').dataset.id);
+            if (e.target.closest('.approve-swap-btn')) updateSwapRequest(e.target.closest('.approve-swap-btn').dataset.id, 'approved');
+            if (e.target.closest('.deny-swap-btn')) updateSwapRequest(e.target.closest('.deny-swap-btn').dataset.id, 'denied');
+            if (e.target.classList.contains('toggle-password')) {
+                const icon = e.target;
+                const input = icon.closest('.relative').querySelector('input');
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                } else {
+                    input.type = 'password';
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                }
+            }
+        });
+
+        document.getElementById('schedule-month-filter').addEventListener('change', renderFullSchedule);
+        
+        // --- INICIALIZAÇÃO DA APLICAÇÃO ---
+        const loginButton = document.getElementById('login-button');
+        const loginError = document.getElementById('login-error');
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                if (loginButton) {
+                    loginButton.disabled = false;
+                    loginButton.textContent = 'Entrar';
+                }
+                checkManagerExists();
+            }
+        });
+        
+        async function initializeAuth() {
+            try {
+                const token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                if (token) {
+                    await signInWithCustomToken(auth, token);
+                } else if (!auth.currentUser) {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Error during authentication initialization:", error);
+                if(loginError) loginError.textContent = 'Falha na conexão. Por favor, recarregue a página.';
+                if(loginButton) loginButton.textContent = 'Erro de Conexão';
+            }
+        }
+        
+        initializeAuth();
+    </script>
+</body>
+</html>
